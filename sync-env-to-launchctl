@@ -5,10 +5,15 @@
 
 set -euo pipefail
 
+# The temp files, the plist and its backups hold every synced value, API keys
+# and tokens included. Nothing this script writes should be readable by others.
+umask 077
+
 # Configuration
 PLIST_PATH="$HOME/Library/LaunchAgents/com.user.environment.plist"
 BASH_PROFILE="$HOME/.bash_profile"
 TEMP_DIR="/tmp/sync-env-$$"
+KEEP_BACKUPS=5
 
 # Variables to exclude from syncing
 EXCLUDE_VARS=(
@@ -170,6 +175,19 @@ if [[ -f "$PLIST_PATH" ]]; then
     backup_path="$PLIST_PATH.backup.$(date +%Y%m%d_%H%M%S)"
     cp "$PLIST_PATH" "$backup_path"
     log "Backed up existing plist to $backup_path"
+
+    # Keep only the newest backups. One is written at every run, so they pile
+    # up otherwise. The names end in a time stamp, so they sort by time.
+    # The ones that stay get mode 600: older versions wrote them at 644.
+    count=0
+    while IFS= read -r old_backup; do
+        count=$((count + 1))
+        if [[ $count -gt $KEEP_BACKUPS ]]; then
+            rm -f "$old_backup"
+        else
+            chmod 600 "$old_backup"
+        fi
+    done < <(ls -1 "$PLIST_PATH".backup.* 2>/dev/null | sort -r)
 fi
 
 # Create LaunchAgents directory if needed
@@ -177,6 +195,8 @@ mkdir -p "$(dirname "$PLIST_PATH")"
 
 # Install the new plist
 cp "$TEMP_DIR/environment.plist" "$PLIST_PATH"
+# cp keeps the mode of a file that is already there, so set it every time.
+chmod 600 "$PLIST_PATH"
 log "Updated $PLIST_PATH"
 
 # Unload and reload the LaunchAgent

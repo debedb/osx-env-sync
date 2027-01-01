@@ -150,14 +150,17 @@ rm ~/Library/LaunchAgents/com.user.sync-env
 rm ~/bin/sync-env-to-launchctl
 rm /tmp/sync-env.log /tmp/sync-env.error.log
 
-# Remove the generated environment plist (optional)
+# Remove the generated environment plist and its backups (optional)
 rm ~/Library/LaunchAgents/com.user.environment.plist
+rm ~/Library/LaunchAgents/com.user.environment.plist.backup.*
 ```
 
 Technical Details
 ----------------
 
 The script creates a LaunchAgent plist (`com.user.environment.plist`) that contains all your environment variables. This plist is loaded into the global LaunchAgent environment, making variables available to all GUI applications.
+
+The plist and its backups hold the values of your variables, tokens and keys included. The script writes them, and its temp files, with mode 600. Before each update it copies the old plist to `com.user.environment.plist.backup.<time>` and keeps the five newest copies.
 
 The sync process:
 1. Captures current environment with `printenv`
